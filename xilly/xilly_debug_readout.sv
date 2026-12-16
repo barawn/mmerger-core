@@ -8,7 +8,8 @@ module xilly_debug_readout(
         input xil_clk,
         input rclk,
         input rreset,
-        input aresetn,        
+        input aresetn,
+        input xilreset, 
         `TARGET_NAMED_PORTS_AXI4S_MIN_IF( s_axis_ , 64 ),
         input s_axis_tlast,
         input [2:0] s_axis_tuser,
@@ -23,10 +24,14 @@ module xilly_debug_readout(
     );
 
     reg [31:0] cur_nwords = {32{1'b0}};
+    (* CUSTOM_CC_SRC = "XILCLK" *)
     reg [31:0] tot_nwords = {32{1'b0}};
+    (* CUSTOM_CC_DST = "ACLK" *)
     reg [31:0] tot_nwords_rclk = {32{1'b0}};
 
+    (* CUSTOM_CC_SRC = "XILCLK" *)
     reg [2:0] cur_tuser = {3{1'b0}};
+    (* CUSTOM_CC_DST = "ACLK" *)
     reg [2:0] cur_tuser_rclk = {3{1'b0}};
 
     reg [2:0] err_aclk_sticky = {3{1'b0}};
@@ -239,8 +244,9 @@ module xilly_debug_readout(
                                 .dout( { ccfifo_tlast, ccfifo_tuser, ccfifo_tdata } ));
 
     // and then our logic runs between it and xfifo
+    // srst here is xilreset
     fifo64_small u_xfifo( .clk(xil_clk),
-                          .srst(!aresetn),
+                          .srst(xilreset),
                           .din(ccfifo_tdata),
                           .wr_en( xfifo_wr ),
                           .full( xfifo_full ),

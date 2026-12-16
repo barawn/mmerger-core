@@ -345,26 +345,30 @@ module aurora_merge_v3 #( parameter NUM_LANES=8,
     // Indicates that a frame was dropped, in aclk domain
     wire [NUM_LANES-1:0] flow_dropped;
     // Indicates that a frame was dropped, in rclk domain
+    (* CUSTOM_CC_DST = "ACLK", CUSTOM_CC_SRC = "ACLK" *)
     reg [NUM_LANES-1:0] flow_dropped_rclk = {NUM_LANES{1'b0}};
     // Indicates that a frame overflowed, in aclk domain
     wire [NUM_LANES-1:0] flow_overflow;
     // Indicates that a frame overflowed, in rclk domain
-    (* CUSTOM_CC_DST = "XILCLK" *)
+    (* CUSTOM_CC_DST = "ACLK", CUSTOM_CC_SRC = "ACLK" *)
     reg [NUM_LANES-1:0] flow_overflow_rclk = {NUM_LANES{1'b0}};
     // Indicates that an event path hit its jam counter.
     wire [NUM_LANES-1:0] flow_jammed;
     // Indicates that an input path hit its stuck counter.
     wire [NUM_LANES-1:0] flow_stuck;
-    (* CUSTOM_CC_DST = "XILCLK" *)
+    (* CUSTOM_CC_DST = "ACLK", CUSTOM_CC_SRC = "ACLK" *)
     reg [NUM_LANES-1:0] flow_stuck_rclk = {NUM_LANES{1'b0}};
     
     // someone tried to send data on a link that can't take it
+    (* CUSTOM_CC_SRC = "AURCLK" *)
     reg [NUM_LANES-1:0] tx_err = {NUM_LANES{1'b0}};
+    (* CUSTOM_CC_DST = "ACLK" *)
     reg [NUM_LANES-1:0] tx_err_rclk = {NUM_LANES{1'b0}};
     
     // Indicates that the outgoing path has been stopped for too long.
     wire [NUM_LANES-1:0] vwrap_stopped;
     // in rclk domain
+    (* CUSTOM_CC_DST = "ACLK" *)
     reg [NUM_LANES-1:0] vwrap_stopped_rclk = {NUM_LANES{1'b0}};
        
     // Number of clock cycles in the jam counter for all links.
@@ -452,7 +456,10 @@ module aurora_merge_v3 #( parameter NUM_LANES=8,
     wire [4*NUM_LANES-1:0] raw_tkeep_full;
     wire [NUM_LANES-1:0] raw_tlast_full;
                 
-    wire [2:0] dbg_select_vio;                
+    wire [2:0] dbg_select_vio;
+    (* CUSTOM_CC_SRC = "XILCLK" *)
+    reg [2:0] dbg_select_vio_rr = {3{1'b0}};
+    (* CUSTOM_CC_DST = "AURCLK" *)
     reg [2:0] dbg_select_sync = {3{1'b0}};                
     reg [2:0] dbg_select = {3{1'b0}};                
     reg [31:0]  dbg_tdata = {32{1'b0}};
@@ -466,7 +473,9 @@ module aurora_merge_v3 #( parameter NUM_LANES=8,
     reg        dbg_tx_tlast = 1'b0;
     wire [NUM_LANES-1:0] tx_will_discard;
     reg        dbg_tx_will_discard = 1'b0;
+    (* CUSTOM_CC_DST = "AURCLK" *)
     reg [ERR_BITS-1:0] dbg_err_bits_resync = {ERR_BITS{1'b0}};
+    (* CUSTOM_CC_DST = "AURCLK" *)
     reg [ERR_BITS-1:0] dbg_err_bits = {ERR_BITS{1'b0}};
 
     reg [31:0] raw_tdata = {32{1'b0}};
@@ -474,8 +483,11 @@ module aurora_merge_v3 #( parameter NUM_LANES=8,
     reg raw_tvalid = 0;
     reg raw_tlast = 0;
     
+    always @(posedge rclk) begin
+        dbg_select_vio_rr <= dbg_select_vio;
+    end
     always @(posedge aurora_clk) begin
-        dbg_select_sync <= dbg_select_vio;
+        dbg_select_sync <= dbg_select_vio_rr;
         dbg_select <= dbg_select_sync;
 
         // these will optimize away
@@ -598,7 +610,9 @@ module aurora_merge_v3 #( parameter NUM_LANES=8,
             wire ln_going_full;
             wire ln_trig;
             if (ln == 0) begin : MT
+                (* ASYNC_REG = "TRUE", CUSTOM_CC_DST = "AURCLK" *)
                 reg [2:0] reset_resync = {3{1'b0}};
+                (* ASYNC_REG = "TRUE", CUSTOM_CC_DST = "AURCLK" *)
                 reg [2:0] going_full_resync = {3{1'b0}};
                 always @(posedge aurora_clk) begin : RS
                     reset_resync <= { reset_resync[1:0], !aresetn };

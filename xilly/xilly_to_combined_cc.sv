@@ -58,11 +58,22 @@ module xilly_to_combined_cc(
     // we just need two of these, no way around it.
     // data captures the write data on wren in xilclk,
     // and register_read_data_ff captures the read data
-    // on read_data_valid in clk
+    // on read_data_valid in clk.
+    // PSA change: now we just use these as hold/transfer regs.
+    (* CUSTOM_CC_DST = "XILCLK", CUSTOM_CC_SRC = "XILCLK" *)
     reg [63:0] data = {64{1'b0}};
+    // this is clk side
+    (* CUSTOM_CC_SRC = "ACLK", CUSTOM_CC_DST = "ACLK" *)
     reg [63:0] register_read_data_ff = {64{1'b0}};
+    (* CUSTOM_CC_SRC = "XILCLK" *)
     reg [1:0] be = {2{1'b0}};
+    // address is cross-clock.
+    (* CUSTOM_CC_SRC = "XILCLK" *)
     reg [28:0] address = {(MAX_ADDR_BITS-2){1'b0}};
+    (* CUSTOM_CC_DST = "ACLK" *)
+    reg [28:0] address_aclk = {(MAX_ADDR_BITS-2){1'b0}};
+    (* CUSTOM_CC_DST = "ACLK" *)
+    reg [1:0] be_aclk = {2{1'b0}};
     
     wire [1:0] write_enables = sk_addr[(MAX_ADDR_BITS-2) +: 2];    
     
@@ -101,6 +112,10 @@ module xilly_to_combined_cc(
                           
 
     always @(posedge clk) begin
+        if (c_state == IDLE && (c_read_flag || c_write_flag)) begin
+            address_aclk <= address;
+            be_aclk <= be;
+        end
         if (c_reset_flag) c_state <= IDLE;
         else begin
             case (c_state)
@@ -112,7 +127,8 @@ module xilly_to_combined_cc(
                 C_WRITE: if (interface_ready) c_state <= C_IDLE;
             endcase
         end
-        if (register_read_data_valid) register_read_data_ff <= register_read_data;
+        if (c_state == IDLE && c_read_flag) register_read_data_ff <= data;
+        else if (register_read_data_valid) register_read_data_ff <= register_read_data;
     end
     assign c_read_done_flag = (c_state == C_READ && register_read_data_valid);
     assign c_write_done_flag = (c_state == C_WRITE && interface_ready);
@@ -130,8 +146,8 @@ module xilly_to_combined_cc(
     assign sk_data_out = data;
 
     // these are guaranteed to be static
-    assign register_write_data = data;
-    assign register_write_be = { {4{be[1]}}, {4{be[0]}} };
+    assign register_write_data = register_read_data_ff;
+    assign register_write_be = { {4{be_aclk[1]}}, {4{be_aclk[0]}} };
     // flags
     assign register_write_enable = (c_state == C_ISSUE_WRITE);
     assign register_read_enable = (c_state == C_ISSUE_READ);
@@ -139,8 +155,8 @@ module xilly_to_combined_cc(
     // We shift these up 3 to match. they're 64 bit,
     // address bits are MAX_ADDR_BITS-2, so need
     // (64-(MAX_ADDR_BITS-2)-3)
-    assign register_write_address = { {(64-(MAX_ADDR_BITS-2)-3){1'b0}}, address, 3'b000 };
-    assign register_read_address = { {(64-(MAX_ADDR_BITS-2)-3){1'b0}}, address, 3'b000 };
+    assign register_write_address = { {(64-(MAX_ADDR_BITS-2)-3){1'b0}}, address_aclk, 3'b000 };
+    assign register_read_address = { {(64-(MAX_ADDR_BITS-2)-3){1'b0}}, address_aclk, 3'b000 };
     assign register_request_tag = {8{1'b0}};
         
 endmodule

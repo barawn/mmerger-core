@@ -7,7 +7,8 @@
 //
 // Both are asynchronous FIFOs. Internally here we use common-clock FIFOs because
 // the event builder transfers data to the xilclk domain.
-module xilly_event_streamer(
+module xilly_event_streamer #(parameter CLKTYPE="NONE",
+                              parameter DEBUG="TRUE")(
         // this is xilclk and aresetn transferred into xilclk domain
         input clk,
         input reset,
@@ -25,8 +26,9 @@ module xilly_event_streamer(
         output [31:0] waiting_data,
         output waiting_empty,
         input waiting_read        
-    );
-    parameter DEBUG = "TRUE";
+    );    
+    (* CUSTOM_CC_DST = CLKTYPE *)
+    reg [1:0] enable_clk = 2'b00;
     
     reg [31:0] this_event_count = {32{1'b0}};
     reg [31:0] this_event_count_rr = {32{1'b0}};
@@ -34,6 +36,7 @@ module xilly_event_streamer(
     reg last_flag = 0;
     reg write_count = 0;
     always @(posedge clk) begin
+        enable_clk <= { enable_clk[0], enable_i };
         // This generates the count that's fed to waiting.
         // We add 1 because we reset at tlast, so we need to add it back. 
         last_flag <= s_axis_tvalid && s_axis_tready && s_axis_tlast;
@@ -51,10 +54,10 @@ module xilly_event_streamer(
     wire ev_full;
     wire waiting_full;
     // we need *both* of them to be available
-    assign s_axis_tready = !ev_full && !waiting_full && enable_i;
+    assign s_axis_tready = !ev_full && !waiting_full && enable_clk[1];
     fifo256 u_evfifo(.clk(clk),.srst(reset),
                      .din( s_axis_tdata ),
-                     .wr_en( s_axis_tvalid && s_axis_tready && enable_i),
+                     .wr_en( s_axis_tvalid && s_axis_tready && enable_clk[1]),
                      .full( ev_full ),
                      .dout( event_data ),
                      .rd_en( event_read ),

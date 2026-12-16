@@ -63,6 +63,7 @@ module ebrc_v3(
     );
     
     reg dma_en = 0;
+    (* CUSTOM_CC_SRC = "ACLK" *)
     reg dma_en_aclk = 0;
     reg event_tdest = 0;
     reg event_tdest_aclk = 0;

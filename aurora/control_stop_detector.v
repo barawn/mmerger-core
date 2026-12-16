@@ -19,6 +19,7 @@ module control_stop_detector( input aclk,
 
     wire stop_count = xoff_i;
     wire stop_delay_reached;
+    (* CUSTOM_CC_SRC = "AURCLK" *)
     reg link_stopped = 0;
     reg stop_disable = 0;
     // jam_disable needs a local register. The jam count is internally registered by the C register in the DSP.

@@ -463,6 +463,7 @@ module mmerger_xilly_core #(parameter NUM_LANES=8,
     // Debug readout path.
     xilly_debug_readout u_dbg( .aclk(aclk),
                                .xil_clk(xil_clk),
+                               .xilreset(xil_areset),
                                .rclk(register_clk),
                                .aresetn(aresetn),
                                .rreset(register_reset),
@@ -479,7 +480,8 @@ module mmerger_xilly_core #(parameter NUM_LANES=8,
                                .debug_open( mm_debug_open ) );                               
     assign mm_debug_eof = 1'b0;
 
-    xilly_event_streamer u_evstream( .clk(xil_clk),.reset(xil_areset),
+    xilly_event_streamer #(.CLKTYPE("XILCLK"))
+                    u_evstream( .clk(xil_clk),.reset(xil_areset),
                                 `CONNECT_AXI4S_MIN_IF( s_axis_ , evstream_ ),
                                 .s_axis_tlast(evstream_tlast),
                                 
@@ -635,7 +637,11 @@ module mmerger_xilly_core #(parameter NUM_LANES=8,
 //                                .DDR4_RESET_N(DDR4_RESETN));
 
     // All the event_builder stuff now hooks up to external interfaces for the FMB.
-    event_builder_wrap_v4 u_eb(.aclk(aclk),.aresetn(aresetn),
+    event_builder_wrap_v4 
+                    #(.ACLK_TYPE("ACLK"),
+                      .DCLK_TYPE("XILCLK"),
+                      .MEMCLK_TYPE("MEMCLK"))
+                   u_eb(.aclk(aclk),.aresetn(aresetn),
                         .clk(register_clk),.reset(register_reset),
                         `CONNECT_COMBINED_IF( `NO_PREFIX_TAG(dummy) , eb_ ),
     

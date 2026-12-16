@@ -179,11 +179,14 @@ module aurora_register_core #(
     // [7:0] lane_down_masked
     // [23:16] lane_data_error_masked
     
+    reg areset_prog = 0;
     reg areset_rereg = 0;
+    (* CUSTOM_CC_SRC = "ACLK" *)
     reg areset_reg = 0;
-    assign update = (!areset_reg && areset_rereg);
-    assign areset = areset_reg || areset_rereg;
-
+    reg update_reg = 0;
+    assign update = update_reg;
+    assign areset = areset_reg;
+    
 
     // Register logic. 16-bit address path, 64-bit data path.
     //% Reregistered write address.
@@ -229,10 +232,12 @@ module aurora_register_core #(
     assign jam_disable_o = (jam_delay == {32{1'b0}});
     assign jam_delay_o = jam_delay;
     // Stuck delay and disable.
+    (* CUSTOM_CC_SRC = "XILCLK" *)
     reg [31:0] stuck_delay = STUCK_DELAY_DEFAULT;
     assign stuck_disable_o = (stuck_delay == {32{1'b0}});
     assign stuck_delay_o = stuck_delay;
     // Stop delay and disable
+    (* CUSTOM_CC_SRC = "XILCLK" *)
     reg [31:0] stop_delay = STOP_DELAY_DEFAULT;
     assign stop_disable_o = (stop_delay == {32{1'b0}});
     assign stop_delay_o = stop_delay;
@@ -351,8 +356,9 @@ module aurora_register_core #(
             assign lane_down[ln] = !(aurora_status[STATUS_BITS*ln + 6] && aurora_status[STATUS_BITS*ln + 7]);
             assign lane_data_error[ln] = (|aurora_err[ERR_BITS*ln + AURORA_ERR_BITS +: (ERR_BITS-AURORA_ERR_BITS)]);
             assign lane_aurora_error[ln] = (|aurora_err[ERR_BITS*ln +: AURORA_ERR_BITS]);
+            (* CUSTOM_CC_SRC = "XILCLK" *)
             reg [MY_CONTROL_BITS-1:0] lane_control = {MY_CONTROL_BITS{1'b0}};
-
+            (* CUSTOM_CC_SRC = "XILCLK" *)
             reg [15:0] xoff_hys_xoff = {{8{1'b0}},{8{1'b1}}};
             reg [3:0] net_route = {4{1'b1}};
             reg [3:0] event_route = {4{1'b1}};
@@ -500,14 +506,17 @@ module aurora_register_core #(
                                       register_write_data_ff,
                                       8 );
         end
-        if (reset) areset_reg <= 0;
+        if (reset) areset_prog <= 0;
         else if (register_write_enable_ff) begin
             if ((common_addr[15:3] == ADDR_AURORA_CTRLCOMMON[15:3]) &&
                 register_write_be_ff[ ADDR_AURORA_CTRLCOMMON[2]*4 + 3 ] )
-                areset_reg <= register_write_data_ff[ ADDR_AURORA_CTRLCOMMON[2]*32 + 31 ];
+                areset_prog <= register_write_data_ff[ ADDR_AURORA_CTRLCOMMON[2]*32 + 31 ];
         end
-        areset_rereg <= areset_reg;
-        
+        areset_rereg <= areset_prog;
+        // stretch it just because
+        areset_reg <= areset_prog || areset_rereg;
+        // generate flag
+        update_reg <= areset_prog && !areset_rereg;
         if (reset) begin
             jam_delay <= JAM_DELAY_DEFAULT;
             stuck_delay <= STUCK_DELAY_DEFAULT;        

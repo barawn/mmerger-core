@@ -18,8 +18,15 @@ module haic_xoff_logic( input clk,
 
     parameter CLKTYPE = "NONE";
 
+    // these are all cross-clock and technically they look horrible since they
+    // go through logic, but it also doesn't matter because they have infinite time to
+    // do it. I'm marking these as normal CC though - I'll change this to IGN if I
+    // need to.
+    (* CUSTOM_CC_DST = CLKTYPE *)
     reg [8:0] flow_prog_full_assert = {9{1'b1}};
+    (* CUSTOM_CC_DST = CLKTYPE *)
     reg [8:0] flow_prog_full_negate = {9{1'b1}};
+    (* CUSTOM_CC_DST = CLKTYPE *)
     reg flow_xoff_en = 1'b0;
     (* CUSTOM_CC_SRC = CLKTYPE *)
     reg dropped = 1'b0;

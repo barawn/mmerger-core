@@ -30,6 +30,9 @@
 // 6: a target and split interface.
 `include "interfaces.vh"
 module event_builder_v3 #(
+            parameter ACLK_TYPE = "NONE",
+            parameter DCLK_TYPE = "NONE",
+            parameter MEMCLK_TYPE = "NONE",
             parameter WIDTH_IN=512,
             parameter COMPLETE_IN=64,
             parameter DONE_OUT=32,
@@ -397,7 +400,9 @@ module event_builder_v3 #(
     // Our input streams are headerout_ and s_axis_. Merge into event_.
     `DEFINE_AXI4S_MIN_IF( eventall_ , 512 );
     wire eventall_tlast;
+    (* CUSTOM_CC_SRC = ACLK_TYPE *)
     reg event_tdest_aclk = 0;
+    (* CUSTOM_CC_DST = MEMCLK_TYPE *)
     reg [1:0] eventall_tdest = {2{1'b0}};
     // We need to pop the both of them through a switch. We use the req_suppress
     // mechanism. One stream for each header.

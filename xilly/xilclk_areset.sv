@@ -8,6 +8,7 @@ module xilclk_areset(
     );
     
     wire reset_delay_done;
+    (* CUSTOM_CC_SRC = "ACLK" *)
     reg areset_reg = 0;
     reg xilreset_reg = 0;
     wire aclk_reset_flag = (~aresetn && ~areset_reg);

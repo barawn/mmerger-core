@@ -1,7 +1,7 @@
-# NOTE NOTE NOTE: we ASSUME that the flag_sync module
-# gets covered by the main design.
+# NOTE NOTE NOTE: we ASSUME that the flag_sync modules and
+# async_register modules get covered by the main design.
 
-# Protect everything in a namespace, then call an init function.
+# Protect everything in a namespace.
 namespace eval MMergerCore {
     namespace export init
     
@@ -104,18 +104,59 @@ namespace eval MMergerCore {
 
 	puts "mmerger-core: identified core name as $corename"
 
-	set initclk [get_clocks -of_objects [get_nets $corename/init_clk]]
+    # I don't think get_nets works with stringy type things like this.
+    # So do a search instead.
+    set initclk_re "NAME =~ $corename/init_clk"
+	set initclk [get_clocks -of_objects [get_nets -hier -filter $initclk_re ]]
 	set clktypes($initclk) INITCLK
-	set xilclk [get_clocks -of_objects [get_nets $corename/xilclk]]
+
+	set xilclk_re "NAME =~ $corename/xilclk"
+	set xilclk [get_clocks -of_objects [get_nets -hier -filter $xilclk_re ]]
 	set clktypes($xilclk) XILCLK
-	set aurclk [get_clocks -of_objects [get_nets $corename/u_aurora/LANE[0].u_cc_flowctrl_count/clkA]]
+
+    set aurclk_re "NAME =~ $corename/u_aurora/LANE[0].u_cc_flowctrl_count/reg_clkA_reg[0]"
+	set aurclk [get_clocks -of_objects [get_cells -hier -filter $aurclk_re ]]
 	set clktypes($aurclk) AURCLK
-	set aclk [get_clocks -of_objects [get_nets $corename/aclk]]
+	
+	set aclk_re "NAME =~ $corename/aclk"
+	set aclk [get_clocks -of_objects [get_nets -hier -filter $aclk_re ]]
 	set clktypes($aclk) ACLK
-	set bufrefclk [get_clocks -of_objects [get_nets $corename/u_aurora/gt_refclk_bufg]]
+
+    set bufrefclk_re "NAME =~ $corename/u_aurora/gt_refclk_bufg"
+	set bufrefclk [get_clocks -of_objects [get_nets -hier -filter $bufrefclk_re ]]
 	set clktypes($bufrefclk) BUFREFCLK
 	
+	set memclk_re "NAME =~ $corename/memclk"
+	set memclk [get_clocks -of_objects [get_nets -hier -filter $memclk_re ]]
+	set clktypes($memclk) MEMCLK
+	
+	# First pick up the Aurora CDCs that don't get covered because we
+	# stripped things. We're going to actually do this correctly.
+	set auroraFromCells_re "NAME =~ $corename/u_aurora/*cdc_from_reg*"
+	set auroraFromCells [ get_cells -hier -filter $auroraFromCells_re ]
+	foreach fromCell $auroraFromCells {
+	   set base [join [lreplace [split $fromCell /] end end] /]
+	   set toCell_re "NAME =~ $base/*cdc_to_reg*"
+	   set toCell [ get_cells -hier -filter $toCell_re ]
+	   set fromClock [get_clocks -of_objects $fromCell]
+       set fromClock_period [get_property PERIOD $fromClock]
+       puts "$fromCell -> $toCell $fromClock_period"
+       set_max_delay -datapath_only -from $fromCell -to $toCell $fromClock_period
+	}
+	# grab both rxactive and txactive and cheese it
+	set xactive_src_re "NAME =~ $corename/u_aurora/*x_active_in_reg[0]"
+	set xactive_src [ get_cells -hier -filter $xactive_src_re ]    	
+	set xactive_cells_re "NAME =~ $corename/u_aurora/*bit_synchronizer*x_active_inst*meta_reg*"
+    set xactive_dst [ get_cells -hier -filter $xactive_cells_re ]    
+    set_max_delay -datapath_only -from $xactive_src -to $xactive_dst 10.00
 
+    # cheese the resetdone stuff since it comes from the GTs
+	set resetdone_cells_re "NAME =~ $corename/u_aurora/*bit_synchronizer*resetdone_inst*meta_reg*"
+	set resetdone_cells [ get_cells -hier -filter $resetdone_cells_re ]
+    set aurora_gt_re "NAME =~ $corename/u_aurora/*CHANNEL_PRIM_INST"
+	set aurora_gt [ get_cells -hier -filter $aurora_gt_re ]
+	set_max_delay -datapath_only -from $aurora_gt -to $resetdone_cells 10.00
+	
 	# We're going to use the magic clock functions, but
 	# we need to manually tag some of them because it's awkward to do it
 	# internally.
@@ -124,12 +165,54 @@ namespace eval MMergerCore {
 	foreach dsp $hp_count_dsps {
 	    set_property CUSTOM_CC_DST INITCLK $dsp
 	}
+    set stopfilt "NAME =~ $corename/u_aurora/*/u_stop_counter/*u_counter"
+    set stop_count_dsps [get_cells -hier -filter $stopfilt]
+    foreach dsp $stop_count_dsps {
+        set_property CUSTOM_CC_DST AURCLK $dsp
+    }
+    set stuckfilt "NAME =~ $corename/u_aurora/*/u_stuck_counter/*u_counter"
+    set stuck_count_dsps [get_cells -hier -filter $stuckfilt]
+    foreach dsp $stuck_count_dsps {
+        set_property CUSTOM_CC_DST AURCLK $dsp
+    }    
+    set chanup_filt "NAME =~ $corename/u_aurora/LANE[*].u_vwrap/*/CHANNEL_UP_reg"
+    set chanup [ get_cells -hier -filter $chanup_filt ]
+    foreach cell $chanup {
+        set_property CUSTOM_CC_SRC AURCLK $cell
+    }
+    set resetdone_filt "NAME =~ $corename/u_aurora/LANE[*].u_vwrap/*/*xresetdone_r3_reg"
+    set resetdone [ get_cells -hier -filter $resetdone_filt ]
+    foreach cell $resetdone {
+        set_property CUSTOM_CC_SRC AURCLK $cell
+    }
+    set laneup_filt "NAME =~ $corename/u_aurora/LANE[*].u_vwrap/*/lane_up_flop_i"
+    set laneup [ get_cells -hier -filter $laneup_filt ]
+    foreach cell $laneup {
+        set_property CUSTOM_CC_SRC AURCLK $cell
+    }
+    
 
 	# create clocktypes list
 	set clktypelist [array get clktypes]
 	
+	set_cc_paths $aclk $aurclk $clktypelist
+	set_cc_paths $aurclk $aclk $clktypelist
+
+    set_cc_paths $initclk $aurclk $clktypelist
+    set_cc_paths $aurclk $initclk $clktypelist
+	
 	set_cc_paths $aurclk $xilclk $clktypelist
+	set_cc_paths $xilclk $aurclk $clktypelist
+	
 	set_cc_paths $xilclk $initclk $clktypelist
+    set_cc_paths $initclk $xilclk $clktypelist
+        
+    set_cc_paths $aclk $memclk $clktypelist
+    
+    set_cc_paths $aclk $xilclk $clktypelist
+    set_cc_paths $xilclk $aclk $clktypelist    
+    
+    set_cc_paths $bufrefclk $initclk $clktypelist
     }
 }
 

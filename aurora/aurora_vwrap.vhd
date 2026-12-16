@@ -184,6 +184,9 @@ architecture struct of aurora_vwrap is
     
     signal reset_busy_initclk : std_logic;
     signal reset_busy_statusclk_sync : std_logic := '0';
+    attribute CUSTOM_CC_DST : string;    
+    attribute CUSTOM_CC_SRC : string;
+    attribute CUSTOM_CC_DST of reset_busy_statusclk_sync : signal is "XILCLK";
     signal reset_busy_statusclk : std_logic := '0';
     
     signal link_reset_out_reg : std_logic := '0';
@@ -206,24 +209,35 @@ architecture struct of aurora_vwrap is
     
     signal err_aclk : std_logic_vector(3 downto 0);
     signal err_aclk_reg : std_logic_vector(3 downto 0) := "0000";
+    attribute CUSTOM_CC_SRC of err_aclk_reg : signal is "AURCLK";
     signal err_aclk_last : std_logic_vector(3 downto 0) := "0000";
     signal err_aclk_changed : std_logic := '0';
     signal err_statclk_changed : std_logic;
     signal ctrl_aclk : std_logic_vector(3 downto 0) := "0000";
+    attribute CUSTOM_CC_DST of ctrl_aclk : signal is "AURCLK";
+    attribute CUSTOM_CC_SRC of ctrl_aclk : signal is "AURCLK";
     signal up_aclk : std_logic_vector(1 downto 0);
     signal tx_lock_aclk : std_logic;
     signal resetdone_aclk : std_logic_vector(1 downto 0);
     signal gt_powergood_async : std_logic;
-        
+
     signal err_statclk : std_logic_vector(3 downto 0) := "0000";    
+    attribute CUSTOM_CC_SRC of err_statclk : signal is "XILCLK";
+    attribute CUSTOM_CC_DST of err_statclk : signal is "XILCLK";
     signal status_statclk : std_logic_vector(9 downto 0) := "0000000000";
+
     signal status_statclk_sync : std_logic_vector(9 downto 0) := "0000000000";
+    attribute CUSTOM_CC_DST of status_statclk_sync : signal is "XILCLK";
+    attribute CUSTOM_CC_SRC of status_statclk_sync : signal is "XILCLK";
+
     signal ctrl_statclk_last : std_logic_vector(5 downto 0) := "000000";
     signal ctrl_statclk_changed : std_logic := '0';
     signal ctrl_aclk_changed : std_logic;
     signal ext_reset_flag : std_logic;
     signal ext_reset_flag_initclk : std_logic;
+
     signal reset_clear_aclk : std_logic := '0';
+    attribute CUSTOM_CC_DST of reset_clear_aclk : signal is "AURCLK";    
 
     signal frame_err : std_logic;
 

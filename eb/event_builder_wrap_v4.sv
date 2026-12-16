@@ -9,6 +9,9 @@
 
 // v4 just has some minor changes to use the standardized interfaces.vh.
 module event_builder_wrap_v4 #(
+        parameter ACLK_TYPE = "NONE",
+        parameter DCLK_TYPE = "NONE",
+        parameter MEMCLK_TYPE = "NONE",
         parameter NUM_LINKS = 8,
         parameter COMPLETE_IN = 64,
         parameter DEBUG_OUT = 64,
@@ -159,7 +162,10 @@ module event_builder_wrap_v4 #(
                              `CONNECT_AXI4S_MIN_IFV( m7_axis_ ,complete_fr_, [7] )
                              );
     // Event builder spits out the event stream.
-    event_builder_v3 u_builder( .dclk(dclk),.dreset(dreset),
+    event_builder_v3 #(.ACLK_TYPE(ACLK_TYPE),
+                       .DCLK_TYPE(DCLK_TYPE),
+                       .MEMCLK_TYPE(MEMCLK_TYPE))
+                     u_builder( .dclk(dclk),.dreset(dreset),
                                 `CONNECT_AXI4S_MIN_IF( m_ev_ , m_event_ ),
                                 .m_ev_tlast(m_event_tlast),
                                 

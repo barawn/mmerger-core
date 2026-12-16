@@ -44,6 +44,7 @@ module helix_aurora_input_core( input s_axis_aclk,
     // Local jam disable, updated at update_i.
     reg jam_disable = 0;
     // Jam error.
+    (* CUSTOM_CC_SRC = "ACLK" *)
     reg jammed = 0;
     // Indicates jam delay reached. One for event path, one for status path.
     wire ev_jam_delay_reached;
@@ -51,9 +52,11 @@ module helix_aurora_input_core( input s_axis_aclk,
     
     // start counting anytime it's valid, only stop at a tlast.
     reg stuck_count = 0;  
-    // local stuck disable  
+    // local stuck disable
+    (* CUSTOM_CC_DST = "AURCLK" *)
     reg stuck_disable = 0;
     // stuck error
+    (* CUSTOM_CC_SRC = "AURCLK" *)
     reg stuck = 0;
     // Indicates stuck delay reached.
     wire stuck_delay_reached;
@@ -104,11 +107,15 @@ module helix_aurora_input_core( input s_axis_aclk,
     assign flow_in_tuser = { s_axis_tuser[2], s_axis_tuser[1] || (s_axis_tlast && flow_almost_full), s_axis_tuser[0] };
 
     reg in_frame = 0;
+    (* CUSTOM_CC_SRC = S_CLKTYPE *)
     reg malformed_frame = 0;
+    (* CUSTOM_CC_DST = M_CLKTYPE *)
     reg [1:0] malformed_frame_rclk = {2{1'b0}};
 
     reg flow_in_frame = 0;
+    (* CUSTOM_CC_SRC = S_CLKTYPE *)
     reg flow_malformed_frame = 0;
+    (* CUSTOM_CC_DST = M_CLKTYPE *)
     reg [1:0] flow_malformed_frame_rclk = {2{1'b0}};
                                       
     flow_buffer u_buffer(.din( { flow_in_tlast, flow_in_tuser, s_axis_tdata } ),
@@ -148,7 +155,9 @@ module helix_aurora_input_core( input s_axis_aclk,
     // Out of width converter.
     // more frame tracking
     reg flow64_in_frame = 0;
+    (* CUSTOM_CC_SRC = S_CLKTYPE *)
     reg flow64_malformed_frame = 0;
+    (* CUSTOM_CC_DST = M_CLKTYPE *)
     reg [1:0] flow64_malformed_frame_rclk = {2{1'b0}};
     
     
